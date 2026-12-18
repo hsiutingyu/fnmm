@@ -1,0 +1,17 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^data-raw$
+^cran-comments\.md$
+^CRAN-SUBMISSION$
+^\.github$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^doc$
+^Meta$
+^LICENSE\.md$
+^\.Rhistory$
+^\.RData$
+^README\.Rmd$
+^revdep$
+^tools$

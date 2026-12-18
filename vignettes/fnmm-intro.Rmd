@@ -1,0 +1,135 @@
+---
+title: "Getting started with fnmm"
+author: "Hsiu-Ting Yu"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{1. Getting started with fnmm}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, dpi = 72, fig.retina = 1,
+                      out.width = "100%")
+```
+
+## What the FNMM estimates
+
+Latent-variable and network models give structurally different accounts of
+why the items of a scale covary: a common factor that makes the items
+conditionally independent, or direct conditional associations among the
+items. For continuous data every one-factor covariance matrix is also a
+legitimate network covariance matrix, so the two accounts cannot be told
+apart by fitting each to the whole sample. What distinguishes them is
+structure: a factor model implies a dense precision matrix of a particular
+form, whereas a network model is typically sparse.
+
+The Factor-Network Mixture Model (FNMM) does not ask which account holds for
+everybody. It is a two-component Gaussian mixture with a common mean vector:
+
+* a proportion `pi_L` of respondents has covariance `Lambda Lambda' + Psi`
+  (one factor), and
+* the remaining `1 - pi_L` has covariance `solve(Omega)`, where the
+  precision matrix `Omega` is estimated with a lasso penalty (a sparse
+  Gaussian graphical model).
+
+The components are covariance-structure classes. They describe how items
+covary within a subgroup; they are not, by themselves, evidence about causal
+mechanisms.
+
+## A first fit
+
+```{r fit}
+library(fnmm)
+data(fnmm_sim)      # simulated: 600 respondents, 9 items, true pi_L = 0.60
+fit <- fnmm_fit(fnmm_sim, rho = 0.05, n_starts = 5, seed = 1, verbose = FALSE)
+fit
+```
+
+`fnmm_fit()` maximizes the penalized log-likelihood
+`loglik - N * rho * sum(|omega_jk|, j < k)` by an
+expectation-conditional-maximization (ECM) algorithm from several starts
+and keeps the start with the largest penalized objective. The objective
+never decreases over iterations; `min_delta_obj` records the smallest
+one-step change as an audit.
+
+```{r audit}
+data.frame(converged = fit$converged, iterations = fit$n_iter,
+           min_delta_obj = signif(fit$min_delta_obj, 3))
+```
+
+## Choosing the penalty
+
+The penalty `rho` controls the sparsity of the network component. The
+recommended procedure fits the model along a grid, from the sparsest to the
+densest value, warm-starting each fit at the previous solution and adding
+fresh random starts, and selects the penalty by BIC. The whole profile
+should be reported.
+
+```{r path}
+path <- fnmm_rho_path(fnmm_sim, rho_grid = c(0.20, 0.10, 0.05, 0.02, 0.01, 0),
+                      n_starts_first = 3, n_fresh = 1, seed = 1)
+path
+fit <- path$fit_selected
+```
+
+If the selected value lies at an end of the grid the printout says so, and
+the grid should be extended.
+
+## Reading the result
+
+```{r summary}
+summary(fit)
+```
+
+`fnmm_report()` turns the estimates into a short narrative with cautions:
+
+```{r report}
+fnmm_report(fit)
+```
+
+## Classification and its quality
+
+Each respondent has a posterior probability of belonging to the factor
+component. The mean posterior entropy (between 0 and log 2) summarizes how
+cleanly the components separate; ICL-BIC adds twice the total entropy to
+the BIC. BIC is the criterion for whether structural heterogeneity is
+present; the entropy and ICL-BIC indicate whether individual respondents
+can be classified with confidence.
+
+```{r classify}
+cls <- fnmm_classify(fit)
+table(cls$class)
+ent <- fnmm_entropy(fit)
+round(c(H_bar = ent$H_bar, relative_H = ent$relative_H), 3)
+c(BIC = fit$BIC, ICL_BIC = fit$ICL_BIC)
+```
+
+## The signature figure
+
+```{r structure, fig.width = 10, fig.height = 5.5}
+plot_fnmm_structure(fit)
+```
+
+The left panel shows the factor component, the center the mixing proportion,
+and the right panel the network component (edge width proportional to the
+absolute partial correlation).
+
+## One call
+
+`fnmm()` selects the penalty, fits the model, and prints the report:
+
+```{r oneshot}
+fit2 <- fnmm(fnmm_sim, rho_grid = c(0.20, 0.10, 0.05, 0.02), n_starts = 3,
+             seed = 1, report = FALSE, verbose = FALSE)
+fit2$pi_L
+```
+
+## Next steps
+
+* `vignette("fnmm-workflow")`: penalty selection, EBIC, the full model
+  comparison, component attribution, bootstrap, and diagnostics.
+* `vignette("fnmm-bfi")`: the empirical illustration of the article.
+* `vignette("fnmm-figures")`: every plotting function.
+* `vignette("fnmm-simulation")`: simulating data and checking recovery.

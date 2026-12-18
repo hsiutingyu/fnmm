@@ -1,0 +1,27 @@
+citHeader("To cite the fnmm package in publications, please cite the methodological article and the software:")
+
+bibentry(
+  bibtype = "Article",
+  title   = "Factor-Network Mixture Model: Distinguishing Latent Factor and Network Structures in Psychological Measurement",
+  author  = person("Hsiu-Ting", "Yu"),
+  journal = "Psychological Methods",
+  year    = "2026",
+  note    = "Conditionally accepted for publication",
+  textVersion = paste(
+    "Yu, H.-T. (2026).",
+    "Factor-network mixture model: Distinguishing latent factor and network structures in psychological measurement.",
+    "Psychological Methods (conditionally accepted for publication).")
+)
+
+bibentry(
+  bibtype = "Manual",
+  title   = "fnmm: Factor-Network Mixture Models for Psychometric Data",
+  author  = person("Hsiu-Ting", "Yu"),
+  year    = "2026",
+  note    = paste("R package version", meta$Version),
+  url     = "https://CRAN.R-project.org/package=fnmm",
+  textVersion = paste0(
+    "Yu, H.-T. (2026). fnmm: Factor-network mixture models for psychometric data ",
+    "(R package version ", meta$Version, ") [Computer software]. ",
+    "https://CRAN.R-project.org/package=fnmm")
+)

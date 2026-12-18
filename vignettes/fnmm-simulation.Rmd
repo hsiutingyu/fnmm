@@ -1,0 +1,103 @@
+---
+title: "Simulating data and checking parameter recovery"
+author: "Hsiu-Ting Yu"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{5. Simulating data and checking parameter recovery}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4, dpi = 72, fig.retina = 1,
+                      out.width = "100%")
+```
+
+`fnmm_simulate()` draws data from a known FNMM and returns the generating
+parameters, so that recovery, classification accuracy, and model selection
+can be studied before the model is applied to real data (for example, to
+judge whether the planned number of items and sample size are adequate).
+
+## A data-generating process
+
+Both components have unit item variances, so that they cannot be told apart
+by scale alone; the network covariance is rescaled to a correlation matrix.
+
+```{r sim}
+library(fnmm)
+sim <- fnmm_simulate(N = 800, J = 8, pi_L = 0.6,
+                     lambda = c(0.80, 0.75, 0.75, 0.70, 0.70, 0.65, 0.65, 0.60),
+                     edges = data.frame(i = c(1, 2, 4, 5, 7), j = c(2, 3, 5, 6, 8),
+                                        weight = c(0.35, 0.30, 0.35, 0.30, 0.30)),
+                     seed = 1)
+sim
+sim$edges
+```
+
+## Fitting and comparing with the truth
+
+```{r fit}
+path <- fnmm_rho_path(sim$data, rho_grid = c(0.20, 0.10, 0.05, 0.02, 0.01),
+                      n_starts_first = 3, n_fresh = 1, seed = 1)
+fit  <- path$fit_selected
+round(c(true_pi_L = sim$pi_L, estimate = fit$pi_L, rho = fit$rho), 3)
+
+# classification accuracy against the true labels
+cls <- fnmm_classify(fit)
+table(true = sim$class, estimated = cls$class)
+mclust::adjustedRandIndex(sim$class, cls$class)
+
+# loadings and network edges
+round(data.frame(true = sim$lambda, estimate = fit$lambda), 2)
+true_edge <- abs(sim$pcor[upper.tri(sim$pcor)]) > 1e-4
+est_edge  <- abs(fit$Omega[upper.tri(fit$Omega)]) > 1e-8
+table(true = true_edge, estimated = est_edge)
+```
+
+## A small Monte Carlo study
+
+The loop below repeats the simulation 10 times at a fixed penalty and
+summarizes bias in the mixing proportion, the adjusted Rand index, and the
+loading RMSE. A real study would use hundreds of replications per
+condition, penalty selection within each replication, several sample sizes
+and item numbers, and checkpointing of results.
+
+```{r mc}
+R <- 10
+out <- data.frame(rep = seq_len(R), pi_hat = NA, ari = NA, rmse_lambda = NA)
+for (r in seq_len(R)) {
+  s <- fnmm_simulate(N = 600, J = 8, pi_L = 0.6, n_edges = 5,
+                     edge_range = c(0.25, 0.40), seed = 1000 + r)
+  f <- fnmm_fit(s$data, rho = 0.05, n_starts = 2, seed = r, verbose = FALSE)
+  out$pi_hat[r]      <- f$pi_L
+  out$ari[r]         <- mclust::adjustedRandIndex(s$class, fnmm_classify(f)$class)
+  out$rmse_lambda[r] <- sqrt(mean((f$lambda - s$lambda)^2))
+}
+round(colMeans(out[, -1]), 3)
+round(c(bias_pi = mean(out$pi_hat) - 0.6, sd_pi = sd(out$pi_hat)), 3)
+```
+
+```{r mc-plot}
+boxplot(out$pi_hat, horizontal = TRUE, main = "Estimates of pi_L (truth 0.6)",
+        xlab = "pi_L", col = "grey85")
+abline(v = 0.6, lty = 2)
+```
+
+## The built-in demonstration
+
+`fnmm_demo()` runs the whole sequence (simulation, CFA, GGM, FNMM,
+classification, recovery table, figures) with narration:
+
+```{r demo, eval = FALSE}
+demo <- fnmm_demo(N = 600, J = 9, pi_L_true = 0.6, seed = 1)
+```
+
+## Bootstrap standard errors
+
+```{r boot}
+boot <- fnmm_boot_se(fit, sim$data, B = 20, seed = 1, verbose = FALSE)
+round(c(SE_pi_L = boot$se_pi_L, boot$ci_pi_L), 3)
+```
+
+Use at least 500 replications for reported results.

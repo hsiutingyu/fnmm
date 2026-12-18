@@ -1,0 +1,59 @@
+Package: fnmm
+Type: Package
+Title: Factor-Network Mixture Models for Psychometric Data
+Version: 1.2.0
+Authors@R: person("Hsiu-Ting", "Yu",
+    email = "hsiutingyu@gmail.com",
+    role  = c("aut", "cre"),
+    comment = c(ORCID = "0000-0002-3668-8033"))
+Description: Fits the Factor-Network Mixture Model (FNMM), a finite mixture
+    in which one subgroup of respondents follows a one-factor confirmatory
+    factor analysis (CFA) structure and another subgroup follows a sparse
+    Gaussian graphical model (GGM), with the mixing proportion and
+    person-level membership estimated from the data (Yu, 2026, conditionally
+    accepted for publication in Psychological Methods). Estimation maximizes
+    the penalized observed-data
+    log-likelihood by a multi-start expectation-conditional-maximization
+    (ECM) algorithm (Meng and Rubin, 1993, <doi:10.1093/biomet/80.2.267>)
+    with a common mean vector, an exact weighted one-factor maximum-likelihood
+    step (Joreskog, 1967, <doi:10.1007/BF02289658>), and graphical lasso
+    regularization of the network component (Friedman, Hastie, and
+    Tibshirani, 2008, <doi:10.1093/biostatistics/kxm045>). The package
+    provides penalty paths with warm starts and selection by the Bayesian
+    information criterion (BIC) or the extended BIC, K-component mixtures of
+    factor-type and network-type components, comparison with one-factor,
+    network, factor-mixture, network-mixture and unrestricted Gaussian
+    mixture models, component-level structural attribution, parametric
+    bootstrap standard errors, classification and posterior-entropy
+    diagnostics with the integrated completed likelihood criterion
+    (Biernacki, Celeux, and Govaert, 2000, <doi:10.1109/34.865189>),
+    data simulation, plain-language reports, tables, and plots.
+    Replication materials for the article are available at
+    <https://osf.io/54ayz/>.
+License: GPL (>= 3)
+Encoding: UTF-8
+LazyData: true
+Depends:
+    R (>= 3.5.0)
+Imports:
+    stats,
+    utils,
+    mvtnorm (>= 1.1-3),
+    lavaan (>= 0.6-12),
+    glasso (>= 1.11),
+    MASS (>= 7.3-57),
+    ggplot2 (>= 3.4.0),
+    patchwork (>= 1.1.2),
+    mclust (>= 5.4.10)
+Suggests:
+    qgraph (>= 1.9.3),
+    psych (>= 2.3.3),
+    knitr (>= 1.40),
+    rmarkdown (>= 2.20),
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+URL: https://github.com/hsiutingyu/fnmm, https://osf.io/54ayz/
+BugReports: https://github.com/hsiutingyu/fnmm/issues
+Roxygen: list(markdown = TRUE)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.2

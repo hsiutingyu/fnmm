@@ -1,0 +1,192 @@
+---
+title: "Empirical illustration: BFI Neuroticism"
+author: "Hsiu-Ting Yu"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{3. Empirical illustration: BFI Neuroticism}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, dpi = 72, fig.retina = 1,
+                      out.width = "100%")
+options(width = 100)
+has_psych <- requireNamespace("psych", quietly = TRUE)
+```
+
+This vignette reproduces the empirical illustration of the article (Yu,
+2026): the five Neuroticism items of the Big Five Inventory data in the
+**psych** package. The full analysis (12 penalty values, ten candidate
+models, 1,000 bootstrap replications) takes about 25 minutes, so the
+results are bundled with the package as `bfi_fnmm_results`; the primary
+FNMM is recomputed below from the raw data in a few seconds, and the code
+for the full analysis is given at the end. The results were computed with
+fnmm 1.1.0; the estimation code of the current version is the same.
+
+```{r packages}
+library(fnmm)
+data(bfi_fnmm_results)
+res <- bfi_fnmm_results
+res$settings[c("items", "N", "preprocessing", "seed", "B", "fnmm_version")]
+```
+
+## Data
+
+```{r data, eval = has_psych}
+data(bfi, package = "psych")
+items <- c("N1", "N2", "N3", "N4", "N5")
+raw <- na.omit(bfi[, items])
+Y   <- scale(raw)          # standardized in the full sample
+dim(Y)
+```
+
+```{r desc}
+res$descriptives
+res$cfa_fit_indices        # one-factor CFA of the whole sample
+```
+
+## The primary FNMM
+
+The penalty selected by BIC on the grid of the article is `rho = 0.01`.
+Refitting at that value from three random starts gives the reported
+solution:
+
+```{r primary, eval = has_psych}
+fit <- fnmm_fit(Y, rho = 0.01, n_starts = 3, seed = 1, verbose = FALSE)
+round(c(pi_L_refit = fit$pi_L, pi_L_article = res$primary$pi_L), 4)
+round(c(BIC_refit = fit$BIC, BIC_article = res$primary$BIC), 2)
+c(edges = fit$n_edges, iterations = fit$n_iter)
+```
+
+The parametric bootstrap of the article (B = 1,000):
+
+```{r boot}
+b <- res$bootstrap
+round(c(pi_L = res$primary$pi_L, SE = b$se_pi_L, b$ci_pi_L), 3)
+hist(b$boot_pi_L, breaks = 40, main = "Bootstrap distribution of pi_L",
+     xlab = "pi_L", col = "grey80", border = "white")
+abline(v = res$primary$pi_L, lty = 2)
+```
+
+The interval excludes 0 and 1, but the penalty profile below shows that the
+point value depends on the penalty and should not be quoted without that
+qualification.
+
+## Penalty profile (Table 5 of the article)
+
+```{r profile}
+res$profile[, c("rho", "pi_L", "n_edges", "BIC", "ICL_BIC", "EBIC",
+                "ARI_next", "n_LV_hard")]
+```
+
+```{r profile-plot}
+plot_fnmm_rho_sensitivity(res$profile)
+```
+
+At `rho >= 0.10` the network component has no edges and absorbs poorly
+fitting respondents as a residual class (`pi_L` about 0.60). Between 0.075
+and 0.04 it acquires edges and `pi_L` falls steeply; below 0.04 the solution
+changes gradually. BIC selects 0.01, an interior value; EBIC (gamma = 0.5)
+selects the same value:
+
+```{r ebic}
+res$ebic
+```
+
+## Model comparison (Table 4)
+
+```{r comparison}
+res$comparison[, c("model", "K", "rho", "p_eff", "loglik", "BIC", "ICL_BIC", "dBIC")]
+```
+
+```{r comparison-plot}
+plot_fnmm_model_comparison(res$comparison)
+```
+
+Every mixture improves on both single-structure baselines by hundreds of
+BIC points, so heterogeneity of some form is present. Among the two-component
+mixtures with equal means, the factor-plus-network composition has the
+lowest BIC (186.9 below the factor mixture and 16.4 below the network
+mixture); typed three-component mixtures fit better still. The unrestricted
+mixtures with free means have the lowest BIC overall. The attribution
+analysis shows why:
+
+## Component-level attribution (Table 6)
+
+```{r attribution}
+res$attribution[, c("K", "comp", "pi_k", "n_k", "mean_sum", "BIC_F", "BIC_N",
+                    "edges_N", "BIC_Sat", "pref")]
+```
+
+The free-mean components differ markedly in their means (the sum of the
+standardized item means ranges from about -5.5 to 4.7), and within every
+component the sparse network has the lowest BIC: the components are
+severity strata, a level heterogeneity that the common-mean FNMM does not
+model by assumption.
+
+## Classification
+
+```{r classification}
+p <- res$primary
+c(n_factor = p$n_LV, n_network = p$n_NET)
+round(c(H_bar = p$H_bar, H_factor = p$H_bar_LV, H_network = p$H_bar_NET), 3)
+```
+
+The mean entropy is above the 0.20 caution benchmark, and ICL-BIC does not
+favor the FNMM over the one-factor model (Table 4). With five items the
+data support structural heterogeneity at the population level but not a
+confident assignment of individual respondents.
+
+```{r membership, eval = has_psych}
+plot_fnmm_membership(fit)
+plot_fnmm_entropy(fit)
+```
+
+## The estimated structures
+
+```{r structure, eval = has_psych, fig.width = 10, fig.height = 5.5}
+labels <- c(N1 = "N1 angry", N2 = "N2 irritated", N3 = "N3 mood swings",
+            N4 = "N4 blue", N5 = "N5 panicky")
+plot_fnmm_structure(fit, labels = labels)
+```
+
+```{r edges}
+res$edges              # Supplemental Table S3
+```
+
+The loadings are in the metric of the items as standardized in the full
+sample (factor variance 1), which is why some exceed 1: the implied item
+variances within the factor component are larger than 1. The article does
+not interpret them substantively; at J = 5 the factor component is an
+extreme configuration and the network component retains eight of ten
+edges.
+
+```{r params, eval = has_psych}
+fnmm_table_params(fit)
+```
+
+## Reproducing the full analysis
+
+The following code reproduces `bfi_fnmm_results` (about 25 minutes on one
+core). The rows of the unrestricted mixtures depend on the random number
+stream and on the **mclust** version because **mclust** initializes from a
+random subset when N > 2,000; see `?fnmm_compare`.
+
+```{r full, eval = FALSE}
+grid <- c(0.30, 0.20, 0.15, 0.10, 0.075, 0.05, 0.04, 0.03, 0.02, 0.01, 0.005, 0)
+set.seed(20261013)
+cmp  <- fnmm_compare(Y, rho_grid = grid, n_starts_first = 10, n_fresh = 2,
+                     seed = 20261013)
+cmp$table                                     # Table 4
+path <- cmp$fits$fnmm                         # the FNMM penalty path
+path$rho_table                                # Table 5
+fnmm_ebic(path)$table                         # EBIC column of Table 5
+fnmm_attribute(cmp$fits$mclust$K2)            # Table 6, K = 2
+fnmm_attribute(cmp$fits$mclust$K3)            # Table 6, K = 3
+boot <- fnmm_boot_se(path$fit_selected, Y, B = 1000, seed = 20261013)
+```
+
+The analysis script of the article and its complete output are deposited at
+<https://osf.io/54ayz/>.

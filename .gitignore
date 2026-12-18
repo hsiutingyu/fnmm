@@ -1,0 +1,9 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rcheck/
+fnmm_*.tar.gz
+inst/doc
+/doc/
+/Meta/

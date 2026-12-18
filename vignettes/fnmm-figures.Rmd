@@ -1,0 +1,115 @@
+---
+title: "Figures for FNMM analyses"
+author: "Hsiu-Ting Yu"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{4. Figures for FNMM analyses}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, dpi = 72, fig.retina = 1,
+                      out.width = "100%")
+```
+
+Every plotting function returns a **ggplot2** or **patchwork** object
+(invisibly, after drawing it), so figures can be modified with the usual
+`+ theme(...)` syntax and saved with `ggplot2::ggsave()`. The exception is
+`plot_fnmm_network()`, which draws with **qgraph** if it is installed.
+
+```{r fit}
+library(fnmm)
+data(phq_sim)
+labels <- c(phq1 = "Anhedonia", phq2 = "Mood", phq3 = "Sleep",
+            phq4 = "Fatigue", phq5 = "Appetite", phq6 = "Worthless",
+            phq7 = "Concentration", phq8 = "Psychomotor", phq9 = "Suicidal")
+fit  <- fnmm_fit(phq_sim, rho = 0.02, n_starts = 3, seed = 1, verbose = FALSE)
+boot <- fnmm_boot_se(fit, phq_sim, B = 20, seed = 1, verbose = FALSE)
+```
+
+## Composite figures
+
+The signature three-panel figure (factor component, mixing proportion,
+network component):
+
+```{r structure, fig.width = 10, fig.height = 5.5}
+plot_fnmm_structure(fit, labels = labels)
+```
+
+A manuscript figure with the structure, the posterior membership
+distribution, the loadings with bootstrap intervals, and, when supplied, the
+model comparison:
+
+```{r publication, fig.height = 9, fig.width = 11}
+sel <- fnmm_select(phq_sim, rho_grid = c(0.10, 0.05, 0.02), K_max = 2,
+                   n_starts = 1, seed = 1)
+plot_fnmm_publication(fit, select_tab = sel, boot_res = boot, labels = labels)
+```
+
+A six-panel dashboard for applied readers and a four-panel diagnostic
+summary (also `plot(fit)`):
+
+```{r dashboard, fig.width = 9.5, fig.height = 7.5}
+plot_fnmm_dashboard(fit, boot_res = boot, labels = labels)
+```
+
+```{r summary, fig.width = 9, fig.height = 6.5}
+plot_fnmm_summary(fit, boot_res = boot, labels = labels)
+```
+
+## The factor component
+
+```{r factor}
+plot_fnmm_factor(fit, labels = labels)
+plot_fnmm_loadings(fit, boot_res = boot, labels = labels)
+```
+
+Loadings in the factor component of the FNMM compared with a one-factor CFA
+of the whole sample (which mixes both subgroups):
+
+```{r compare}
+plot_fnmm_loading_compare(fit, cfa_fit = fit_cfa(phq_sim), labels = labels)
+```
+
+## The network component
+
+```{r network}
+plot_fnmm_pcor_network(fit, labels = labels)
+plot_fnmm_heatmap(fit, labels = labels)
+```
+
+```{r qgraph, eval = requireNamespace("qgraph", quietly = TRUE)}
+plot_fnmm_network(fit, labels = labels)
+```
+
+## Classification
+
+```{r membership}
+plot_fnmm_membership(fit)
+plot_fnmm_entropy(fit)
+```
+
+## Estimation and selection
+
+```{r convergence}
+plot_fnmm_convergence(fit)
+```
+
+```{r selection}
+path <- fnmm_rho_path(phq_sim, rho_grid = c(0.20, 0.10, 0.05, 0.02, 0.01),
+                      n_starts_first = 2, n_fresh = 1, seed = 1)
+plot_fnmm_rho_sensitivity(path)
+plot_fnmm_model_comparison(sel)
+```
+
+## Saving figures
+
+```{r save, eval = FALSE}
+p <- plot_fnmm_structure(fit, labels = labels)
+ggplot2::ggsave("fnmm_structure.pdf", p, width = 12, height = 7)
+# or all figures and tables of a pipeline at once:
+res <- fnmm_analyze(phq_sim, rho = 0.02, bootstrap = TRUE, B = 500, seed = 1)
+fnmm_export(res, out_dir = "fnmm_output")
+```

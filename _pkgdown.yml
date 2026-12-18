@@ -1,0 +1,24 @@
+url: https://hsiutingyu.github.io/fnmm/
+template:
+  bootstrap: 5
+reference:
+  - title: Fitting
+    contents: [fnmm, fnmm_fit, fnmm_rho_path, fnmm_rho_select, fnmm_fit_typed, fnmm_typed_path, fnmm_init]
+  - title: Model comparison
+    contents: [fnmm_compare, fnmm_select, fnmm_ebic, fnmm_attribute, fit_cfa, fit_ggm]
+  - title: Inference and diagnostics
+    contents: [fnmm_boot_se, fnmm_classify, fnmm_entropy, fnmm_iclbic, fnmm_report]
+  - title: Simulation
+    contents: [fnmm_simulate, fnmm_demo]
+  - title: Tables
+    contents: starts_with("fnmm_table")
+  - title: Figures
+    contents: [starts_with("plot_fnmm"), plot.fnmm]
+  - title: Pipelines
+    contents: [fnmm_analyze, fnmm_export]
+  - title: Methods
+    contents: [print.fnmm, summary.fnmm]
+  - title: Data
+    contents: [fnmm_sim, phq_sim, bfi_fnmm_results]
+  - title: Package
+    contents: [fnmm-package]

@@ -1,0 +1,177 @@
+---
+title: "Penalty selection, model comparison, and diagnostics"
+author: "Hsiu-Ting Yu"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{2. Penalty selection, model comparison, and diagnostics}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4, dpi = 72, fig.retina = 1,
+                      out.width = "100%")
+options(width = 100)
+```
+
+This vignette follows the analysis workflow of the article (Yu, 2026) on the
+simulated dataset `phq_sim`: 1,200 respondents and nine items, of whom 60%
+were generated from a one-factor model and 40% from a sparse network. The
+number of random starts is kept small so that the vignette builds quickly;
+the article used 10 starts at the first grid value and a warm start plus two
+fresh starts afterwards.
+
+```{r data}
+library(fnmm)
+data(phq_sim)
+dim(phq_sim)
+```
+
+## 1. Penalty path and BIC selection
+
+```{r path}
+grid <- c(0.20, 0.10, 0.05, 0.02, 0.01, 0)
+path <- fnmm_rho_path(phq_sim, rho_grid = grid, n_starts_first = 3,
+                      n_fresh = 1, seed = 1)
+path
+```
+
+The columns to report are the mixing proportion `pi_L`, the number of edges,
+the information criteria, and `ARI_next`, the adjusted Rand index between
+the hard partitions at adjacent penalties (how stable the classification is
+along the grid). `converged`, `degenerate`, and `start_type` document the
+estimation: degenerate solutions (a component collapsing onto a few
+respondents, the unbounded-likelihood pathology of Gaussian mixtures) are
+flagged and excluded from the selection.
+
+```{r rho-plot}
+plot_fnmm_rho_sensitivity(path)
+```
+
+## 2. EBIC as a sensitivity analysis
+
+The extended BIC adds `4 * gamma * edges * log(J)` to the BIC and so favors
+sparser networks. If BIC and EBIC select different penalties, report both.
+
+```{r ebic}
+eb <- fnmm_ebic(path, gamma = 0.5)
+eb$table[, c("rho", "n_edges", "BIC", "EBIC")]
+c(BIC = path$rho_selected, EBIC = eb$rho_selected)
+```
+
+## 3. Comparing the FNMM with its rivals
+
+A lower BIC for the FNMM than for a pure one-factor model or a pure network
+indicates structural heterogeneity, but the FNMM should also be compared
+with mixtures whose components have the same structure (factor mixtures,
+network mixtures), with three-component typed mixtures, and with
+unrestricted Gaussian mixtures whose components have free means and
+covariance matrices. `fnmm_compare()` fits all of them, each penalized model
+tuned by its own BIC on the same grid.
+
+```{r compare}
+cmp <- fnmm_compare(phq_sim, rho_grid = c(0.20, 0.10, 0.05, 0.02),
+                    n_starts_first = 2, n_fresh = 1, seed = 1)
+cmp
+```
+
+```{r compare-plot, fig.height = 4.5}
+plot_fnmm_model_comparison(cmp)
+```
+
+All models are counted under the same convention (the J mean parameters are
+counted for every common-mean model; unrestricted mixtures count K J means).
+Unrestricted mixtures can absorb differences in level (for example, severity
+strata) that the common-mean FNMM, by assumption, does not model; they are a
+benchmark of how much heterogeneity a common-mean model leaves unexplained,
+not a competitor on the same footing. `fnmm_select()` gives a lighter
+comparison (CFA, GGM, FNMM, unrestricted mixtures).
+
+## 4. What do free-mean mixture components look like?
+
+`fnmm_attribute()` asks, for each component of an unrestricted mixture,
+whether a one-factor, a sparse-network, or the saturated covariance fits it
+best by BIC computed with the component's effective sample size.
+
+```{r attribute}
+fnmm_attribute(cmp$fits$mclust$K2)
+```
+
+If the components differ mainly in their means and each is best described
+by the same structure, the extra heterogeneity is a matter of level rather
+than structure.
+
+## 5. Typed mixtures directly
+
+The typed-mixture functions fit any composition of factor-type (`"LV"`) and
+network-type (`"NET"`) components under a common mean.
+
+```{r typed}
+f2 <- fnmm_fit_typed(phq_sim, types = c("LV", "NET"), rho = 0.02,
+                     n_starts = 3, seed = 1)
+f2
+f3 <- fnmm_fit_typed(phq_sim, types = c("LV", "NET", "NET"), rho = 0.02,
+                     n_starts = 3, seed = 1)
+c(F_N = f2$BIC, F_N_N = f3$BIC)
+```
+
+## 6. Uncertainty in the mixing proportion
+
+`fnmm_boot_se()` generates data from the fitted model and refits it
+(warm start at the estimate plus random starts). The components are of
+different types, so there is no label switching and no alignment is
+applied. Use B of at least 500 for reported results (the article used
+1,000); B = 20 here only keeps the build short.
+
+```{r boot}
+fit  <- path$fit_selected
+boot <- fnmm_boot_se(fit, phq_sim, B = 20, seed = 1, verbose = FALSE)
+round(c(pi_L = fit$pi_L, SE = boot$se_pi_L, boot$ci_pi_L), 3)
+fnmm_table_params(fit, boot_res = boot)
+```
+
+## 7. Heterogeneity versus classification
+
+BIC answers whether the population is structurally heterogeneous. Whether
+individual respondents can be assigned to a component is a separate
+question, answered by the posterior entropy and ICL-BIC. With few items the
+components may be distinguishable at the population level while
+person-level classification remains uncertain.
+
+```{r entropy}
+ent <- fnmm_entropy(fit)
+round(c(H_bar = ent$H_bar, relative = ent$relative_H), 3)
+c(confident_factor = ent$n_confident_LV, confident_network = ent$n_confident_Net,
+  ambiguous = ent$n_ambiguous)
+fnmm_table_classification(fit)
+```
+
+```{r entropy-plot}
+plot_fnmm_entropy(fit)
+```
+
+## 8. Checking recovery against the truth
+
+Because `phq_sim` was simulated, the estimates can be compared with the
+generating values (documented in `?phq_sim`).
+
+```{r truth}
+lambda_true <- c(0.74, 0.78, 0.55, 0.62, 0.58, 0.80, 0.66, 0.52, 0.71)
+round(data.frame(true = lambda_true, estimate = unname(fit$lambda)), 2)
+```
+
+## Settings of the article
+
+The article's analysis of the BFI Neuroticism items used
+
+```{r article-settings, eval = FALSE}
+grid <- c(0.30, 0.20, 0.15, 0.10, 0.075, 0.05, 0.04, 0.03, 0.02, 0.01, 0.005, 0)
+path <- fnmm_rho_path(Y, rho_grid = grid, n_starts_first = 10, n_fresh = 2,
+                      seed = 20261013)
+cmp  <- fnmm_compare(Y, rho_grid = grid, n_starts_first = 10, n_fresh = 2,
+                     seed = 20261013)
+boot <- fnmm_boot_se(path$fit_selected, Y, B = 1000, seed = 20261013)
+```
+
+See `vignette("fnmm-bfi")` for the results.
