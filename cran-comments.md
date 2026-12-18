@@ -8,11 +8,8 @@ Psychological Methods; replication materials at https://osf.io/54ayz/).
 
 * Local: Ubuntu 24.04, R 4.6.2 (`R CMD check --as-cran`, examples including
   `\donttest{}`, tests, vignettes, PDF manual).
-* [EDIT BEFORE SUBMITTING: keep the lines below that were run, delete the rest]
-* Local: Windows 11, R 4.x.x.
-* win-builder: R-devel and R-release.
-* mac-builder: R-release (macOS arm64).
-* GitHub Actions: macOS, Windows, Ubuntu (R-devel, R-release, R-oldrel).
+* GitHub Actions (r-lib/actions): macOS (R release), Windows (R release),
+  Ubuntu 24.04 (R devel, R release, R oldrel-1).
 
 ## R CMD check results
 
